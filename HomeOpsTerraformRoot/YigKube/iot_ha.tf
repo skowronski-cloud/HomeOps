@@ -114,6 +114,7 @@ resource "kubernetes_secret" "home_assistant_ha_cfg" {
       "qingping_devices" : var.qingping_devices,
       "qingping_mqtt_payload_map" : var.qingping_mqtt_payload_map
       "rtl433_devices" : var.rtl433_devices
+      "wmbus_devices" : var.wmbus_devices
     })
     "mqtt_statestream.yaml" = templatefile("${path.module}/template/iot/ha/mqtt_statestream.yaml.tpl", {
     })
@@ -189,6 +190,13 @@ variable "qingping_devices" {
   }))
 }
 variable "rtl433_devices" {
+  type = map(map(object({
+    topic_id = string
+    name     = string
+    alias    = string
+  })))
+}
+variable "wmbus_devices" {
   type = map(map(object({
     topic_id = string
     name     = string

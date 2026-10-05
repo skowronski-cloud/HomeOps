@@ -278,3 +278,125 @@ sensor:
 %{ endif ~}
 %{ endfor ~}
 %{ endfor ~}
+%{ for device_id, device in wmbus_devices["iwmtx5"] ~}
+  - name: "Water meter ${device.topic_id} - ${device.alias}"
+    unique_id: "wmbus_${device.topic_id}_total"
+    state_topic: "wmbusmeters/${device.topic_id}/state"
+    value_template: "{{ value_json.total_m3 }}"
+    json_attributes_topic: "wmbusmeters/${device.topic_id}/state"
+    unit_of_measurement: "m³"
+    device_class: water
+    state_class: total_increasing
+    device:
+      identifiers:
+        - "iwmtx5_${device.topic_id}"
+      name: "IWM-TX5 ${device.topic_id} - ${device.alias}"
+      manufacturer: "B METERS"
+      model: "IWM-TX5"
+%{ endfor ~}
+%{ for device_id, device in wmbus_devices["hydrocal_m3"] ~}
+  - name: "${device.alias} Heating Energy"
+    unique_id: "${device.name}_${device.topic_id}_heating_energy"
+    state_topic: "wmbusmeters/${device.topic_id}/state"
+    value_template: "{{ value_json.total_heating_kwh }}"
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    device:
+      identifiers:
+        - "${device.name}_${device.topic_id}"
+      name: "${device.alias} ${device.topic_id}"
+      manufacturer: "B METERS"
+      model: "HYDROCAL M3"
+
+  - name: "${device.alias} Cooling Energy"
+    unique_id: "${device.name}_${device.topic_id}_cooling_energy"
+    state_topic: "wmbusmeters/${device.topic_id}/state"
+    value_template: "{{ value_json.total_cooling_kwh }}"
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    device:
+      identifiers:
+        - "${device.name}_${device.topic_id}"
+
+  - name: "${device.alias} Heating Volume"
+    unique_id: "${device.name}_${device.topic_id}_heating_volume"
+    state_topic: "wmbusmeters/${device.topic_id}/state"
+    value_template: "{{ value_json.total_heating_m3 }}"
+    unit_of_measurement: "m³"
+    device_class: volume
+    state_class: total_increasing
+    device:
+      identifiers:
+        - "${device.name}_${device.topic_id}"
+
+  - name: "${device.alias} Cooling Volume"
+    unique_id: "${device.name}_${device.topic_id}_cooling_volume"
+    state_topic: "wmbusmeters/${device.topic_id}/state"
+    value_template: "{{ value_json.total_cooling_m3 }}"
+    unit_of_measurement: "m³"
+    device_class: volume
+    state_class: total_increasing
+    device:
+      identifiers:
+        - "${device.name}_${device.topic_id}"
+
+  - name: "${device.alias} Supply Temperature"
+    unique_id: "${device.name}_${device.topic_id}_supply_temperature"
+    state_topic: "wmbusmeters/${device.topic_id}/state"
+    value_template: "{{ value_json.supply_temperature_c }}"
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    device:
+      identifiers:
+        - "${device.name}_${device.topic_id}"
+
+  - name: "${device.alias} Return Temperature"
+    unique_id: "${device.name}_${device.topic_id}_return_temperature"
+    state_topic: "wmbusmeters/${device.topic_id}/state"
+    value_template: "{{ value_json.return_temperature_c }}"
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    device:
+      identifiers:
+        - "${device.name}_${device.topic_id}"
+
+  - name: "${device.alias} C1 Volume"
+    unique_id: "${device.name}_${device.topic_id}_c1_volume"
+    state_topic: "wmbusmeters/${device.topic_id}/state"
+    value_template: "{{ value_json.c1_volume_m3 }}"
+    unit_of_measurement: "m³"
+    device_class: volume
+    device:
+      identifiers:
+        - "${device.name}_${device.topic_id}"
+
+  - name: "${device.alias} C2 Volume"
+    unique_id: "${device.name}_${device.topic_id}_c2_volume"
+    state_topic: "wmbusmeters/${device.topic_id}/state"
+    value_template: "{{ value_json.c2_volume_m3 }}"
+    unit_of_measurement: "m³"
+    device_class: volume
+    device:
+      identifiers:
+        - "${device.name}_${device.topic_id}"
+
+  - name: "${device.alias} Status"
+    unique_id: "${device.name}_${device.topic_id}_status"
+    state_topic: "wmbusmeters/${device.topic_id}/state"
+    value_template: "{{ value_json.status }}"
+    device:
+      identifiers:
+        - "${device.name}_${device.topic_id}"
+
+  - name: "${device.alias} Meter Time"
+    unique_id: "${device.name}_${device.topic_id}_device_datetime"
+    state_topic: "wmbusmeters/${device.topic_id}/state"
+    value_template: "{{ value_json.device_datetime }}"
+    device:
+      identifiers:
+        - "${device.name}_${device.topic_id}"
+%{ endfor ~}

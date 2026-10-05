@@ -40,6 +40,7 @@ module "yig_kube" {
   metallb_ipam     = var.metallb_ipam
   qingping_devices = var.qingping_devices
   rtl433_devices   = var.rtl433_devices
+  wmbus_devices    = var.wmbus_devices
   pull_secrets     = var.pull_secrets
 
   vm_users    = var.vm_users
@@ -202,6 +203,13 @@ variable "qingping_devices" {
   }))
 }
 variable "rtl433_devices" {
+  type = map(map(object({
+    topic_id = string
+    name     = string
+    alias    = string
+  })))
+}
+variable "wmbus_devices" {
   type = map(map(object({
     topic_id = string
     name     = string
