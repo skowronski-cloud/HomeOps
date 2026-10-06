@@ -1,0 +1,10 @@
+---
+- name: Install Docker Engine on external nodes
+  hosts: hastur
+  become: true
+  gather_facts: true
+  vars_files:
+    - ../../../HomeOpsData/provisioning.yaml
+  roles:
+    - role: docker_engine
+      tags: [docker]

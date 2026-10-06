@@ -1,0 +1,10 @@
+---
+- name: Reload systemd
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+
+- name: Restart node exporter
+  ansible.builtin.systemd_service:
+    name: node-exporter.service
+    state: restarted
+

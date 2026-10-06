@@ -1,0 +1,18 @@
+---
+- name: Configure ADS-B HTTPS endpoint
+  ansible.builtin.include_tasks: adsb.yaml
+  when: provisioning_node_config.services.adsb.enabled | bool
+
+- name: Gather service state for disabled HTTPS endpoint
+  ansible.builtin.service_facts:
+  when: not (provisioning_node_config.services.adsb.enabled | bool)
+
+- name: Disable nginx when no HTTPS endpoint is enabled
+  ansible.builtin.systemd_service:
+    name: nginx.service
+    enabled: false
+    state: stopped
+  when:
+    - not (provisioning_node_config.services.adsb.enabled | bool)
+    - "'nginx.service' in ansible_facts.services"
+

@@ -1,0 +1,6 @@
+---
+- name: Restart ADS-B project
+  community.docker.docker_compose_v2:
+    project_src: "{{ adsb_project_dir }}"
+    state: restarted
+

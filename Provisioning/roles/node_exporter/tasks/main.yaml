@@ -1,0 +1,17 @@
+---
+- name: Gather service state for node exporter
+  ansible.builtin.service_facts:
+
+- name: Stop node exporter when disabled
+  ansible.builtin.systemd_service:
+    name: node-exporter.service
+    enabled: false
+    state: stopped
+  when:
+    - not (provisioning_node_config.node_exporter.enabled | bool)
+    - "'node-exporter.service' in ansible_facts.services"
+
+- name: Configure enabled node exporter
+  ansible.builtin.include_tasks: configured.yaml
+  when: provisioning_node_config.node_exporter.enabled | bool
+

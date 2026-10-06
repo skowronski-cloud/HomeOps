@@ -1,0 +1,6 @@
+---
+- import_playbook: playbooks/base.yaml
+- import_playbook: playbooks/docker.yaml
+- import_playbook: playbooks/monitoring.yaml
+- import_playbook: playbooks/rtl433.yaml
+- import_playbook: playbooks/adsb.yaml

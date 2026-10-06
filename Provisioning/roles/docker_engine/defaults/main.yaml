@@ -1,0 +1,12 @@
+---
+docker_engine_package_state: present
+docker_engine_packages:
+  - docker-ce
+  - docker-ce-cli
+  - containerd.io
+  - docker-buildx-plugin
+  - docker-compose-plugin
+docker_engine_users: []
+docker_debian_architecture_map:
+  aarch64: arm64
+  x86_64: amd64

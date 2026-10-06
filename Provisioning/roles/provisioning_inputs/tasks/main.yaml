@@ -1,0 +1,74 @@
+---
+- name: Select this node's provisioning configuration
+  ansible.builtin.set_fact:
+    provisioning_node_config: >-
+      {{ nodes[inventory_hostname] |
+         combine({
+           'address': ansible_host,
+           'common_name': inventory_hostname
+         }, recursive=true) }}
+
+- name: Read shared provisioning endpoints from Kubernetes
+  kubernetes.core.k8s_info:
+    api_version: v1
+    kind: ConfigMap
+    name: provisioning-endpoints
+    namespace: "{{ provisioning_namespace }}"
+    kubeconfig: "{{ provisioning_kubeconfig }}"
+  delegate_to: localhost
+  become: false
+  register: provisioning_endpoints_object
+
+- name: Require the shared endpoint ConfigMap
+  ansible.builtin.assert:
+    that:
+      - provisioning_endpoints_object.resources | length == 1
+    fail_msg: >-
+      Terraform must create {{ provisioning_namespace }}/provisioning-endpoints
+      before service provisioning runs.
+
+- name: Read this node's delivery Secret from Kubernetes
+  kubernetes.core.k8s_info:
+    api_version: v1
+    kind: Secret
+    name: "provisioning-{{ inventory_hostname }}"
+    namespace: "{{ provisioning_namespace }}"
+    kubeconfig: "{{ provisioning_kubeconfig }}"
+  delegate_to: localhost
+  become: false
+  register: provisioning_node_secret_object
+  no_log: true
+
+- name: Require this node's delivery Secret
+  ansible.builtin.assert:
+    that:
+      - provisioning_node_secret_object.resources | length == 1
+    fail_msg: >-
+      Terraform must create {{ provisioning_namespace }}/provisioning-{{ inventory_hostname }}
+      before service provisioning runs.
+  no_log: true
+
+- name: Decode controller-delivered provisioning values
+  ansible.builtin.set_fact:
+    provisioning_endpoints: "{{ provisioning_endpoints_object.resources[0].data }}"
+    provisioning_mqtt_accounts: >-
+      {{ provisioning_node_secret_object.resources[0].data['mqtt_accounts.json'] |
+         b64decode | from_json }}
+    provisioning_node_secret: >-
+      {{ dict(
+           provisioning_node_secret_object.resources[0].data.keys() |
+           zip(
+             provisioning_node_secret_object.resources[0].data.values() |
+             map('b64decode')
+           )
+         ) }}
+  no_log: true
+
+- name: Add rendered certificate requests to this node's configuration
+  ansible.builtin.set_fact:
+    provisioning_node_config: >-
+      {{ provisioning_node_config |
+         combine({
+           'certificates': provisioning_node_secret['certificates.json'] | from_json
+         }, recursive=true) }}
+  no_log: true

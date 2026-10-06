@@ -1,0 +1,83 @@
+---
+- name: Validate supported Hastur operating system
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.distribution == "Debian"
+      - ansible_facts.distribution_major_version | int == 13
+      - ansible_facts.architecture == "aarch64"
+    fail_msg: >-
+      Hastur provisioning currently supports Debian 13 on aarch64 only;
+      detected {{ ansible_facts.distribution }}
+      {{ ansible_facts.distribution_version }} on {{ ansible_facts.architecture }}.
+
+- name: Install common operating system packages
+  ansible.builtin.apt:
+    name: "{{ base_common_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Disable Armbian RAM logging
+  ansible.builtin.template:
+    src: armbian-ramlog.j2
+    dest: /etc/default/armbian-ramlog
+    owner: root
+    group: root
+    mode: "0644"
+  when: base_disable_armbian_ramlog
+
+- name: Disable Armbian zram configuration
+  ansible.builtin.template:
+    src: armbian-zram-config.j2
+    dest: /etc/default/armbian-zram-config
+    owner: root
+    group: root
+    mode: "0644"
+  when: base_disable_zram
+
+- name: Gather service state before disabling zram services
+  ansible.builtin.service_facts:
+  when: base_disable_zram or base_disable_armbian_ramlog
+
+- name: Stop and disable Armbian RAM and zram services when installed
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: stopped
+    enabled: false
+  loop:
+    - armbian-ramlog.service
+    - armbian-zram-config.service
+  when:
+    - base_disable_zram or base_disable_armbian_ramlog
+    - item in ansible_facts.services
+
+- name: Create persistent journal directory
+  ansible.builtin.file:
+    path: /var/log/journal
+    state: directory
+    owner: root
+    group: systemd-journal
+    mode: "2755"
+
+- name: Create journald drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Configure persistent bounded journal storage
+  ansible.builtin.template:
+    src: journald-homeops.conf.j2
+    dest: /etc/systemd/journald.conf.d/60-homeops-persistent.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart systemd-journald
+
+- name: Ensure rsyslog is enabled
+  ansible.builtin.systemd_service:
+    name: rsyslog.service
+    enabled: true
+    state: started

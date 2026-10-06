@@ -1,0 +1,5 @@
+---
+victoria_logs_rsyslog_pki_dir: /etc/homeops/pki/node-client
+victoria_logs_rsyslog_queue_dir: /var/spool/rsyslog
+victoria_logs_rsyslog_queue_max_disk_space: 1g
+

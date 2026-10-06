@@ -1,0 +1,16 @@
+{{ rtl433_event_log }} {
+    daily
+    size {{ ansible_defaults.rtl433.logrotate.max_size }}
+    rotate {{ ansible_defaults.rtl433.logrotate.rotate }}
+    missingok
+    notifempty
+    compress
+    delaycompress
+    su {{ rtl433_user }} {{ rtl433_group }}
+    create 0640 {{ rtl433_user }} {{ rtl433_group }}
+    sharedscripts
+    postrotate
+        /bin/systemctl kill --signal=HUP --kill-who=main rtl433.service >/dev/null 2>&1 || true
+    endscript
+}
+

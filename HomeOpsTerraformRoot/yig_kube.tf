@@ -9,7 +9,7 @@ module "yig_kube" {
   }
   top_domain                = var.yig_top_domain
   ingress_domain            = var.yig_ingress_domain
-  mqtt_accounts             = var.yig_mqtt_accounts
+  mqtt_accounts             = merge(var.yig_mqtt_accounts, local.provisioning_mqtt_accounts)
   yig_ca_crt                = var.yig_ca_crt
   yig_ca_key                = var.yig_ca_key
   victoria_logs             = var.yig_victoria_logs

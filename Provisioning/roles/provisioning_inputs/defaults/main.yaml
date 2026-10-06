@@ -1,0 +1,5 @@
+---
+provisioning_namespace: provisioning
+provisioning_kubeconfig: >-
+  {{ lookup('env', 'KUBECONFIG') |
+     default(lookup('env', 'HOME') ~ '/.kube/config', true) }}

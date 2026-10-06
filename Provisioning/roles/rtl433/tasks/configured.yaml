@@ -1,0 +1,136 @@
+---
+- name: Select rtl_433 configuration and MQTT account
+  ansible.builtin.set_fact:
+    rtl433_service: "{{ provisioning_node_config.services.rtl433 }}"
+    rtl433_mqtt_account: >-
+      {{ provisioning_mqtt_accounts[provisioning_node_config.services.rtl433.mqtt_account] }}
+  no_log: true
+
+- name: Validate rtl_433 inputs
+  ansible.builtin.assert:
+    that:
+      - >-
+        rtl433_service.device_serial | default(none) is none or
+        not rtl433_service.device_serial.startswith('REPLACE_')
+      - software.rtl433.commit | length == 40
+      - software.rtl433.linux_arm64_sha256 | length == 64
+      - not (',' in rtl433_mqtt_account.username)
+      - not (',' in rtl433_mqtt_account.password)
+      - not ('\n' in rtl433_mqtt_account.username)
+      - not ('\n' in rtl433_mqtt_account.password)
+    fail_msg: rtl_433 requires a pinned build and delimiter-safe MQTT credentials.
+  no_log: true
+
+- name: Install rtl_433 runtime packages
+  ansible.builtin.apt:
+    name:
+      - rtl-sdr
+      - unzip
+    state: present
+
+- name: Create rtl_433 system group
+  ansible.builtin.group:
+    name: "{{ rtl433_group }}"
+    system: true
+
+- name: Create rtl_433 system user
+  ansible.builtin.user:
+    name: "{{ rtl433_user }}"
+    group: "{{ rtl433_group }}"
+    groups: plugdev
+    append: true
+    home: /nonexistent
+    shell: /usr/sbin/nologin
+    system: true
+    create_home: false
+
+- name: Create rtl_433 directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - path: "{{ rtl433_install_root }}/{{ software.rtl433.commit }}"
+      owner: root
+      group: root
+      mode: "0755"
+    - path: "{{ rtl433_config_dir }}"
+      owner: root
+      group: "{{ rtl433_group }}"
+      mode: "0750"
+    - path: "{{ rtl433_log_dir }}"
+      owner: "{{ rtl433_user }}"
+      group: "{{ rtl433_group }}"
+      mode: "0750"
+
+- name: Download pinned rtl_433 nightly build
+  ansible.builtin.get_url:
+    url: "{{ software.rtl433.linux_arm64_url }}"
+    dest: "/var/cache/rtl_433-{{ software.rtl433.commit }}-linux-arm64.zip"
+    checksum: "sha256:{{ software.rtl433.linux_arm64_sha256 }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Unpack pinned rtl_433 nightly build
+  ansible.builtin.unarchive:
+    src: "/var/cache/rtl_433-{{ software.rtl433.commit }}-linux-arm64.zip"
+    dest: "{{ rtl433_install_root }}/{{ software.rtl433.commit }}"
+    remote_src: true
+    creates: "{{ rtl433_install_root }}/{{ software.rtl433.commit }}/rtl_433"
+
+- name: Set rtl_433 binary permissions
+  ansible.builtin.file:
+    path: "{{ rtl433_install_root }}/{{ software.rtl433.commit }}/rtl_433"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Link active rtl_433 binary
+  ansible.builtin.file:
+    src: "{{ rtl433_install_root }}/{{ software.rtl433.commit }}/rtl_433"
+    dest: /usr/local/bin/rtl_433
+    state: link
+    owner: root
+    group: root
+    force: true
+  notify: Restart rtl_433
+
+- name: Render rtl_433 receiver configuration
+  ansible.builtin.template:
+    src: rtl_433.conf.j2
+    dest: "{{ rtl433_config_dir }}/rtl_433.conf"
+    owner: root
+    group: "{{ rtl433_group }}"
+    mode: "0640"
+  no_log: true
+  diff: false
+  notify: Restart rtl_433
+
+- name: Install rtl_433 event log rotation
+  ansible.builtin.template:
+    src: rtl433.logrotate.j2
+    dest: /etc/logrotate.d/rtl433
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install rtl_433 systemd unit
+  ansible.builtin.template:
+    src: rtl433.service.j2
+    dest: /etc/systemd/system/rtl433.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd
+    - Restart rtl_433
+
+- name: Enable rtl_433 receiver
+  ansible.builtin.systemd_service:
+    name: rtl433.service
+    daemon_reload: true
+    enabled: true
+    state: started

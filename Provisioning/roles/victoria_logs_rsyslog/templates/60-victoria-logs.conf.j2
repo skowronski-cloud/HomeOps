@@ -1,0 +1,26 @@
+# Managed by Ansible. Forward host and journald records to VictoriaLogs over TLS.
+global(
+  DefaultNetstreamDriver="gtls"
+  DefaultNetstreamDriverCAFile="{{ victoria_logs_rsyslog_pki_dir }}/ca.crt"
+  DefaultNetstreamDriverCertFile="{{ victoria_logs_rsyslog_pki_dir }}/tls.crt"
+  DefaultNetstreamDriverKeyFile="{{ victoria_logs_rsyslog_pki_dir }}/tls.key"
+)
+
+action(
+  name="victoria_logs_tls"
+  type="omfwd"
+  target="{{ provisioning_endpoints.victoria_logs_host }}"
+  port="{{ provisioning_endpoints.victoria_logs_syslog_tls_port }}"
+  protocol="tcp"
+  template="RSYSLOG_SyslogProtocol23Format"
+  StreamDriver="gtls"
+  StreamDriverMode="1"
+  StreamDriverAuthMode="x509/name"
+  StreamDriverPermittedPeers="{{ provisioning_endpoints.victoria_logs_tls_server_name }}"
+  action.resumeRetryCount="-1"
+  queue.type="LinkedList"
+  queue.filename="victoria_logs"
+  queue.maxDiskSpace="{{ victoria_logs_rsyslog_queue_max_disk_space }}"
+  queue.saveOnShutdown="on"
+)
+

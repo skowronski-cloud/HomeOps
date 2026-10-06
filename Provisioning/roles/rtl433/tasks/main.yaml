@@ -1,0 +1,17 @@
+---
+- name: Gather service state for rtl_433
+  ansible.builtin.service_facts:
+
+- name: Stop rtl_433 when disabled
+  ansible.builtin.systemd_service:
+    name: rtl433.service
+    enabled: false
+    state: stopped
+  when:
+    - not (provisioning_node_config.services.rtl433.enabled | bool)
+    - "'rtl433.service' in ansible_facts.services"
+
+- name: Configure enabled rtl_433 receiver
+  ansible.builtin.include_tasks: configured.yaml
+  when: provisioning_node_config.services.rtl433.enabled | bool
+

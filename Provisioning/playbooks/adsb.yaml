@@ -1,0 +1,14 @@
+---
+- name: Configure ADS-B receivers and HTTPS endpoints
+  hosts: hastur
+  become: true
+  gather_facts: true
+  vars_files:
+    - ../../../HomeOpsData/provisioning.yaml
+  roles:
+    - role: provisioning_inputs
+      tags: [always]
+    - role: adsb
+      tags: [adsb]
+    - role: https_endpoint
+      tags: [adsb, https]

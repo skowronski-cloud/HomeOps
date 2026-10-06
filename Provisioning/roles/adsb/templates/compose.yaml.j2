@@ -1,0 +1,53 @@
+---
+services:
+  ultrafeeder:
+    image: {{ ansible_defaults.adsb.ultrafeeder_image }}
+    restart: unless-stopped
+    device_cgroup_rules:
+      - "c 189:* rwm"
+    environment:
+      TZ: {{ ansible_defaults.adsb.timezone }}
+      READSB_DEVICE_TYPE: rtlsdr
+      READSB_RTLSDR_DEVICE: "${SDR_SERIAL}"
+      READSB_GAIN: auto
+      READSB_LAT: "${LAT}"
+      READSB_LON: "${LONG}"
+      READSB_ALT: "${ALT}"
+      READSB_STATS_RANGE: "true"
+      ADSBX_STATS: enabled
+      UUID: "${ADSBX_UUID}"
+      MLAT_USER: {{ ansible_defaults.adsb.mlat_user }}
+      ULTRAFEEDER_CONFIG: >-
+        adsb,feed1.adsbexchange.com,30004,beast_reduce_plus_out,uuid=${ADSBX_UUID};
+        mlat,feed.adsbexchange.com,31090,39000,uuid=${ADSBX_UUID}
+    ports:
+      - "127.0.0.1:8080:80"
+      - "{{ provisioning_node_config.address }}:9274:9274"
+    volumes:
+      - /dev/bus/usb:/dev/bus/usb
+      - ./history:/var/globe_history
+      - ./graphs:/var/lib/collectd
+    tmpfs:
+      - /run:exec,size=256M
+    logging:
+      driver: journald
+      options:
+        tag: adsb-ultrafeeder
+
+  fr24feed:
+    image: {{ ansible_defaults.adsb.fr24feed_image }}
+    restart: unless-stopped
+    depends_on:
+      - ultrafeeder
+    dns_search: .
+    environment:
+      BEASTHOST: ultrafeeder
+      FR24KEY: "${FR24KEY}"
+      MLAT: "no"
+    ports:
+      - "{{ provisioning_node_config.address }}:8754:8754"
+    logging:
+      driver: journald
+      options:
+        tag: adsb-fr24feed
+

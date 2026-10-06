@@ -1,0 +1,174 @@
+---
+- name: Validate node exporter inputs
+  ansible.builtin.assert:
+    that:
+      - software.node_exporter.version | length > 0
+      - software.node_exporter.linux_arm64_sha256 | length == 64
+      - not provisioning_node_secret.node_exporter_password.startswith('REPLACE_')
+      - provisioning_node_secret.node_exporter_username | length > 0
+    fail_msg: Node exporter software and credentials must be populated before it is enabled.
+  no_log: true
+
+- name: Install node exporter configuration dependencies
+  ansible.builtin.apt:
+    name: python3-passlib
+    state: present
+
+- name: Create node exporter system group
+  ansible.builtin.group:
+    name: "{{ node_exporter_group }}"
+    system: true
+
+- name: Create node exporter system user
+  ansible.builtin.user:
+    name: "{{ node_exporter_user }}"
+    group: "{{ node_exporter_group }}"
+    home: /nonexistent
+    shell: /usr/sbin/nologin
+    system: true
+    create_home: false
+
+- name: Create node exporter directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - path: "{{ node_exporter_install_root }}"
+      owner: root
+      group: root
+      mode: "0755"
+    - path: "{{ node_exporter_config_dir }}"
+      owner: root
+      group: "{{ node_exporter_group }}"
+      mode: "0750"
+    - path: "{{ node_exporter_pki_dir }}"
+      owner: root
+      group: "{{ node_exporter_group }}"
+      mode: "0750"
+    - path: "{{ node_exporter_textfile_dir }}"
+      owner: "{{ node_exporter_user }}"
+      group: "{{ node_exporter_group }}"
+      mode: "0755"
+
+- name: Download pinned node exporter release
+  ansible.builtin.get_url:
+    url: >-
+      https://github.com/prometheus/node_exporter/releases/download/v{{ software.node_exporter.version }}/node_exporter-{{ software.node_exporter.version }}.linux-arm64.tar.gz
+    dest: "/var/cache/node_exporter-{{ software.node_exporter.version }}.linux-arm64.tar.gz"
+    checksum: "sha256:{{ software.node_exporter.linux_arm64_sha256 }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Unpack pinned node exporter release
+  ansible.builtin.unarchive:
+    src: "/var/cache/node_exporter-{{ software.node_exporter.version }}.linux-arm64.tar.gz"
+    dest: "{{ node_exporter_install_root }}"
+    remote_src: true
+    creates: >-
+      {{ node_exporter_install_root }}/node_exporter-{{ software.node_exporter.version }}.linux-arm64/node_exporter
+
+- name: Link active node exporter binary
+  ansible.builtin.file:
+    src: >-
+      {{ node_exporter_install_root }}/node_exporter-{{ software.node_exporter.version }}.linux-arm64/node_exporter
+    dest: /usr/local/bin/node_exporter
+    state: link
+    owner: root
+    group: root
+    force: true
+  notify: Restart node exporter
+
+- name: Read node exporter certificate from Kubernetes
+  kubernetes.core.k8s_info:
+    api_version: v1
+    kind: Secret
+    name: "{{ provisioning_node_config.certificates.node_exporter.secret_name }}"
+    namespace: "{{ provisioning_namespace }}"
+    kubeconfig: "{{ provisioning_kubeconfig }}"
+  delegate_to: localhost
+  become: false
+  register: node_exporter_certificate_object
+  no_log: true
+
+- name: Require the node exporter certificate
+  ansible.builtin.assert:
+    that:
+      - node_exporter_certificate_object.resources | length == 1
+      - "'tls.crt' in node_exporter_certificate_object.resources[0].data"
+      - "'tls.key' in node_exporter_certificate_object.resources[0].data"
+      - "'ca.crt' in node_exporter_certificate_object.resources[0].data"
+    fail_msg: The cert-manager node exporter Secret is not ready.
+  no_log: true
+
+- name: Install node exporter certificate material
+  ansible.builtin.copy:
+    content: "{{ node_exporter_certificate_object.resources[0].data[item.key] | b64decode }}"
+    dest: "{{ node_exporter_pki_dir }}/{{ item.key }}"
+    owner: root
+    group: "{{ node_exporter_group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - key: tls.crt
+      mode: "0640"
+    - key: tls.key
+      mode: "0640"
+    - key: ca.crt
+      mode: "0644"
+  no_log: true
+  notify: Restart node exporter
+
+- name: Maintain node exporter bcrypt credential
+  community.general.htpasswd:
+    path: "{{ node_exporter_config_dir }}/web.htpasswd"
+    name: "{{ provisioning_node_secret.node_exporter_username }}"
+    password: "{{ provisioning_node_secret.node_exporter_password }}"
+    crypt_scheme: bcrypt
+    owner: root
+    group: "{{ node_exporter_group }}"
+    mode: "0640"
+  no_log: true
+
+- name: Read node exporter bcrypt credential
+  ansible.builtin.slurp:
+    src: "{{ node_exporter_config_dir }}/web.htpasswd"
+  register: node_exporter_htpasswd
+  no_log: true
+
+- name: Select node exporter bcrypt hash
+  ansible.builtin.set_fact:
+    node_exporter_password_hash: >-
+      {{ node_exporter_htpasswd.content | b64decode |
+         regex_replace('^[^:]+:', '') | trim }}
+  no_log: true
+
+- name: Configure node exporter TLS and authentication
+  ansible.builtin.template:
+    src: web-config.yaml.j2
+    dest: "{{ node_exporter_config_dir }}/web-config.yaml"
+    owner: root
+    group: "{{ node_exporter_group }}"
+    mode: "0640"
+  no_log: true
+  notify: Restart node exporter
+
+- name: Install node exporter systemd unit
+  ansible.builtin.template:
+    src: node-exporter.service.j2
+    dest: /etc/systemd/system/node-exporter.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd
+    - Restart node exporter
+
+- name: Enable node exporter
+  ansible.builtin.systemd_service:
+    name: node-exporter.service
+    daemon_reload: true
+    enabled: true
+    state: started

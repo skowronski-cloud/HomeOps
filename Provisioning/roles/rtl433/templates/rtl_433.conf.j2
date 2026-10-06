@@ -1,0 +1,25 @@
+# Managed by Ansible.
+# RTL-SDR
+{% if rtl433_service.device_serial | default(none) is not none %}
+device :{{ rtl433_service.device_serial }}
+{% endif %}
+frequency {{ rtl433_service.frequency | default(ansible_defaults.rtl433.frequency) }}
+sample_rate {{ rtl433_service.sample_rate | default(ansible_defaults.rtl433.sample_rate) }}
+gain {{ rtl433_service.gain | default(ansible_defaults.rtl433.gain) }}
+
+# Demodulation
+{% for detector in rtl433_service.pulse_detection | default(ansible_defaults.rtl433.pulse_detection) %}
+pulse_detect {{ detector }}
+{% endfor %}
+
+# Explicit decoder allowlist
+{% for protocol in rtl433_service.protocols | default(ansible_defaults.rtl433.protocols) %}
+protocol {{ protocol }}
+{% endfor %}
+
+report_meta protocol
+report_meta level
+
+output log
+output json:{{ rtl433_event_log }}
+output {{ ansible_defaults.mqtt_uri }},user={{ rtl433_mqtt_account.username }},pass={{ rtl433_mqtt_account.password }},events=rtl_433/events[/type][/model][/subtype][/channel][/id],devices=rtl_433/devices[/type][/model][/subtype][/channel][/id]

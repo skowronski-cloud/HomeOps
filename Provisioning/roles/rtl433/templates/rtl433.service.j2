@@ -1,0 +1,22 @@
+[Unit]
+Description=rtl_433 SDR receiver
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User={{ rtl433_user }}
+Group={{ rtl433_group }}
+SupplementaryGroups=plugdev
+ExecStart=/usr/local/bin/rtl_433 -c {{ rtl433_config_dir }}/rtl_433.conf
+Restart=always
+RestartSec=5s
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths={{ rtl433_log_dir }}
+
+[Install]
+WantedBy=multi-user.target
+

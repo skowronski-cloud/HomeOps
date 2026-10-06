@@ -1,0 +1,10 @@
+---
+- name: Reload systemd
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+
+- name: Restart rtl_433
+  ansible.builtin.systemd_service:
+    name: rtl433.service
+    state: restarted
+

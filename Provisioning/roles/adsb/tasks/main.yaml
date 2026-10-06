@@ -1,0 +1,19 @@
+---
+- name: Configure enabled ADS-B receiver
+  ansible.builtin.include_tasks: configured.yaml
+  when: provisioning_node_config.services.adsb.enabled | bool
+
+- name: Check for an existing ADS-B Compose project
+  ansible.builtin.stat:
+    path: "{{ adsb_project_dir }}/compose.yaml"
+  register: adsb_existing_project
+  when: not (provisioning_node_config.services.adsb.enabled | bool)
+
+- name: Stop ADS-B Compose project when disabled
+  community.docker.docker_compose_v2:
+    project_src: "{{ adsb_project_dir }}"
+    state: stopped
+  when:
+    - not (provisioning_node_config.services.adsb.enabled | bool)
+    - adsb_existing_project.stat.exists
+

@@ -1,0 +1,12 @@
+---
+- name: Configure rtl_433 receivers
+  hosts: hastur
+  become: true
+  gather_facts: true
+  vars_files:
+    - ../../../HomeOpsData/provisioning.yaml
+  roles:
+    - role: provisioning_inputs
+      tags: [always]
+    - role: rtl433
+      tags: [rtl433]

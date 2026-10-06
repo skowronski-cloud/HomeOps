@@ -1,0 +1,10 @@
+---
+- name: Configure external node base operating system
+  hosts: hastur
+  become: true
+  gather_facts: true
+  vars_files:
+    - ../../../HomeOpsData/provisioning.yaml
+  roles:
+    - role: base
+      tags: [base]

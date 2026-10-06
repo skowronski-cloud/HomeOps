@@ -1,0 +1,8 @@
+---
+rtl433_user: rtl433
+rtl433_group: rtl433
+rtl433_install_root: /opt/rtl_433
+rtl433_config_dir: /etc/rtl_433
+rtl433_log_dir: /var/log/rtl433
+rtl433_event_log: "{{ rtl433_log_dir }}/events.jsonl"
+

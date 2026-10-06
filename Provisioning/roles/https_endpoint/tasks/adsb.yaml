@@ -1,0 +1,81 @@
+---
+- name: Install nginx
+  ansible.builtin.apt:
+    name: nginx
+    state: present
+
+- name: Read ADS-B web certificate from Kubernetes
+  kubernetes.core.k8s_info:
+    api_version: v1
+    kind: Secret
+    name: "{{ provisioning_node_config.certificates.adsb_web.secret_name }}"
+    namespace: "{{ provisioning_namespace }}"
+    kubeconfig: "{{ provisioning_kubeconfig }}"
+  delegate_to: localhost
+  become: false
+  register: adsb_web_certificate_object
+  no_log: true
+
+- name: Require the ADS-B web certificate
+  ansible.builtin.assert:
+    that:
+      - adsb_web_certificate_object.resources | length == 1
+      - "'tls.crt' in adsb_web_certificate_object.resources[0].data"
+      - "'tls.key' in adsb_web_certificate_object.resources[0].data"
+    fail_msg: The cert-manager ADS-B web Secret is not ready.
+  no_log: true
+
+- name: Create ADS-B web PKI directory
+  ansible.builtin.file:
+    path: "{{ https_endpoint_pki_root }}/adsb-web"
+    state: directory
+    owner: root
+    group: www-data
+    mode: "0750"
+
+- name: Install ADS-B web certificate material
+  ansible.builtin.copy:
+    content: "{{ adsb_web_certificate_object.resources[0].data[item.key] | b64decode }}"
+    dest: "{{ https_endpoint_pki_root }}/adsb-web/{{ item.key }}"
+    owner: root
+    group: www-data
+    mode: "{{ item.mode }}"
+  loop:
+    - key: tls.crt
+      mode: "0644"
+    - key: tls.key
+      mode: "0640"
+  no_log: true
+  notify: Reload nginx
+
+- name: Install ADS-B HTTPS virtual host
+  ansible.builtin.template:
+    src: adsb.nginx.conf.j2
+    dest: /etc/nginx/sites-available/adsb
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload nginx
+
+- name: Enable ADS-B HTTPS virtual host
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/adsb
+    dest: /etc/nginx/sites-enabled/adsb
+    state: link
+  notify: Reload nginx
+
+- name: Disable default nginx virtual host
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Reload nginx
+
+- name: Validate nginx configuration
+  ansible.builtin.command: nginx -t
+  changed_when: false
+
+- name: Enable nginx
+  ansible.builtin.systemd_service:
+    name: nginx.service
+    enabled: true
+    state: started

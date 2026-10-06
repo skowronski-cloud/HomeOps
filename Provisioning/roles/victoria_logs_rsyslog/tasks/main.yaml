@@ -1,0 +1,64 @@
+---
+- name: Read node client certificate from Kubernetes
+  kubernetes.core.k8s_info:
+    api_version: v1
+    kind: Secret
+    name: "{{ provisioning_node_config.certificates.node_client.secret_name }}"
+    namespace: "{{ provisioning_namespace }}"
+    kubeconfig: "{{ provisioning_kubeconfig }}"
+  delegate_to: localhost
+  become: false
+  register: victoria_logs_client_certificate_object
+  no_log: true
+
+- name: Require the node client certificate
+  ansible.builtin.assert:
+    that:
+      - victoria_logs_client_certificate_object.resources | length == 1
+      - "'tls.crt' in victoria_logs_client_certificate_object.resources[0].data"
+      - "'tls.key' in victoria_logs_client_certificate_object.resources[0].data"
+      - "'ca.crt' in victoria_logs_client_certificate_object.resources[0].data"
+    fail_msg: The cert-manager node client Secret is not ready.
+  no_log: true
+
+- name: Create VictoriaLogs client PKI directory
+  ansible.builtin.file:
+    path: "{{ victoria_logs_rsyslog_pki_dir }}"
+    state: directory
+    owner: root
+    group: syslog
+    mode: "0750"
+
+- name: Install VictoriaLogs client certificate material
+  ansible.builtin.copy:
+    content: "{{ victoria_logs_client_certificate_object.resources[0].data[item.key] | b64decode }}"
+    dest: "{{ victoria_logs_rsyslog_pki_dir }}/{{ item.key }}"
+    owner: root
+    group: syslog
+    mode: "{{ item.mode }}"
+  loop:
+    - key: tls.crt
+      mode: "0640"
+    - key: tls.key
+      mode: "0640"
+    - key: ca.crt
+      mode: "0644"
+  no_log: true
+  notify: Restart rsyslog
+
+- name: Configure reliable TLS forwarding to VictoriaLogs
+  ansible.builtin.template:
+    src: 60-victoria-logs.conf.j2
+    dest: /etc/rsyslog.d/60-victoria-logs.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/rsyslogd -N1 -f %s
+  notify: Restart rsyslog
+
+- name: Ensure rsyslog is enabled
+  ansible.builtin.systemd_service:
+    name: rsyslog.service
+    enabled: true
+    state: started
+

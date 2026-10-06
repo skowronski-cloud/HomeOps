@@ -1,0 +1,8 @@
+# Managed by Ansible.
+[Journal]
+Storage=persistent
+Compress=yes
+ForwardToSyslog=yes
+SystemMaxUse={{ base_journal_system_max_use }}
+RuntimeMaxUse={{ base_journal_runtime_max_use }}
+MaxFileSec={{ base_journal_max_file_sec }}

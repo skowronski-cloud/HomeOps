@@ -1,0 +1,14 @@
+---
+- name: Configure external node metrics and logs
+  hosts: hastur
+  become: true
+  gather_facts: true
+  vars_files:
+    - ../../../HomeOpsData/provisioning.yaml
+  roles:
+    - role: provisioning_inputs
+      tags: [always]
+    - role: node_exporter
+      tags: [node_exporter, metrics]
+    - role: victoria_logs_rsyslog
+      tags: [rsyslog, logs]

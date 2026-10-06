@@ -1,0 +1,15 @@
+---
+base_common_packages:
+  - ca-certificates
+  - curl
+  - gnupg
+  - jq
+  - logrotate
+  - rsyslog
+  - rsyslog-gnutls
+  - unzip
+base_disable_zram: true
+base_disable_armbian_ramlog: true
+base_journal_system_max_use: 512M
+base_journal_runtime_max_use: 64M
+base_journal_max_file_sec: 7day
