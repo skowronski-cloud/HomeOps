@@ -24,7 +24,7 @@ resource "routeros_wifi_configuration" "cfg2" {
     band              = each.value["2ghz"].band
     width             = each.value["2ghz"].width
     skip_dfs_channels = var.skip_dfs_channels
-    reselect_interval = var.reselect_interval
+    # reselect_interval = var.reselect_interval # bug in 7.25
   }
   security = {
     authentication_types = each.value.auth.types
@@ -53,7 +53,7 @@ resource "routeros_wifi_configuration" "cfg5" {
     band              = each.value["5ghz"].band
     width             = each.value["5ghz"].width
     skip_dfs_channels = var.skip_dfs_channels
-    reselect_interval = var.reselect_interval
+    # reselect_interval = var.reselect_interval # bug in 7.25
   }
   security = {
     authentication_types = each.value.auth.types
