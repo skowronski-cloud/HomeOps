@@ -1,4 +1,14 @@
 # TODO: some automation to pull latest versions of var_helm
+variable "ver_helm_rustfs" {
+  # https://artifacthub.io/packages/helm/quench-rustfs/rustfs
+  default = "0.0.22"
+  type    = string
+}
+variable "ver_app_aws_cli" {
+  # https://github.com/aws/aws-cli/tags
+  default = "2.39.4"
+  type    = string
+}
 variable "ver_helm_traefik" {
   # https://artifacthub.io/packages/helm/traefik/traefik
   default = "41.4.0"

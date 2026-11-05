@@ -1,5 +1,7 @@
 ---
 # https://artifacthub.io/packages/helm/helm-hass/home-assistant
+podAnnotations:
+  checksum/ha-storage-config: ${ha_storage_config_checksum}
 ingress:
   enabled: true
   annotations:
@@ -23,12 +25,16 @@ additionalVolumes:
   - name: ha-cfg
     secret:
       secretName: ha-cfg
+  - name: ha-storage-uploads
+    emptyDir: {}
 additionalMounts:
   - name: secrets-yaml
     mountPath: /config/secrets.yaml
     subPath: secrets.yaml
   - name: ha-cfg
     mountPath: /config/cfg/
+  - name: ha-storage-uploads
+    mountPath: /tmp/ha-storage
 configuration:
   enabled: true
   forceInit: true
@@ -90,6 +96,7 @@ configuration:
     sed -i 's/#default_config:.*//g' /config/configuration.yaml 
 
   templateConfig: |-
+    ---
     ### https://www.home-assistant.io/integrations/default_config/
     backup: 
     cloud: 
@@ -105,6 +112,14 @@ configuration:
     ###
 
     logger: !include cfg/logger.yaml
+
+    homeassistant:
+      allowlist_external_dirs:
+        - /tmp/ha-storage
+
+    minio: !include cfg/minio.yaml
+
+    shell_command: !include cfg/shell_command.yaml
 
     http:
       use_x_forwarded_for: true

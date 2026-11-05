@@ -133,6 +133,10 @@ configMap:
         policy: bypass
       - domain: "ggwd-cache.${ingress_domain}"
         policy: bypass
+      - domain: "roborock.${ingress_domain}"
+        policy: bypass
+      - domain: "ha-storage.${ingress_domain}"
+        policy: bypass
 
       # last rule is catch-all
       - domain: "*.${ingress_domain}"

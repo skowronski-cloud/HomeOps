@@ -4,8 +4,8 @@ resource "helm_release" "home_assistant" {
   chart      = "home-assistant"
   version    = var.ver_helm_ha
 
-  name      = "home-assistant"
-  namespace = "home-assistant"
+  name        = "home-assistant"
+  namespace   = "home-assistant"
   description = "Home Assistant AHID=helm-hass/home-assistant"
 
   set = [
@@ -24,17 +24,23 @@ resource "helm_release" "home_assistant" {
   ]
   values = [
     templatefile("${path.module}/template/iot/home_assistant.yaml.tpl", {
-      fqdn = "ha.${var.ingress_domain}"
+      fqdn      = "ha.${var.ingress_domain}"
       code_fqdn = "code-ha.${var.ingress_domain}"
+      ha_storage_config_checksum = sha256(jsonencode({
+        minio       = kubernetes_secret.home_assistant_ha_cfg.data["minio.yaml"]
+        scripts     = kubernetes_secret.home_assistant_ha_cfg.data["scripts.yaml"]
+        cleanup     = kubernetes_secret.home_assistant_ha_cfg.data["shell_command.yaml"]
+        credentials = kubernetes_secret.home_assistant_secrets_yaml.data["secrets-yaml"]
+      }))
     })
   ]
-  depends_on = [kubernetes_namespace.ns, kubernetes_secret.home_assistant_secrets_yaml]
+  depends_on = [kubernetes_namespace.ns, kubernetes_job_v1.ha_storage_bootstrap]
 }
 
-resource "kubernetes_network_policy" "home_assistant" { 
-  
+resource "kubernetes_network_policy" "home_assistant" {
+
   metadata {
-    name = "home-assistant"
+    name      = "home-assistant"
     namespace = "home-assistant"
   }
   spec {
@@ -87,7 +93,7 @@ resource "kubernetes_network_policy" "home_assistant" {
 
     policy_types = ["Ingress", "Egress"]
   }
-  
+
 }
 
 resource "kubernetes_secret" "home_assistant_secrets_yaml" {
@@ -96,9 +102,11 @@ resource "kubernetes_secret" "home_assistant_secrets_yaml" {
     name      = "secrets-yaml"
   }
   data = {
-    "secrets-yaml" = yamlencode({
+    "secrets-yaml" = "---\n${yamlencode({
       "psql_string" : "postgresql://ha:${random_password.postgres_ha_user_pass.result}@ha-recorder-postgresql-ha-pgpool:5432/ha"
-    })
+      "ha_storage_access_key" : random_password.ha_storage_access_key.result
+      "ha_storage_secret_key" : random_password.ha_storage_secret_key.result
+    })}"
   }
 }
 resource "kubernetes_secret" "home_assistant_ha_cfg" {
@@ -107,6 +115,10 @@ resource "kubernetes_secret" "home_assistant_ha_cfg" {
     name      = "ha-cfg"
   }
   data = {
+    "minio.yaml" = templatefile("${path.module}/template/iot/ha/minio.yaml.tpl", {
+      host = local.ha_storage_name
+      port = local.ha_storage_port
+    })
     "mqtt.yaml" = templatefile("${path.module}/template/iot/ha/mqtt.yaml.tpl", {
       "broker" : "${helm_release.iot_emqx.name}.${helm_release.iot_emqx.namespace}.svc",
       "username" : var.mqtt_accounts["ha"]["user"],
@@ -127,7 +139,9 @@ resource "kubernetes_secret" "home_assistant_ha_cfg" {
     "scenes.yaml" = templatefile("${path.module}/template/iot/ha/scenes.yaml.tpl", {
     })
     "scripts.yaml" = templatefile("${path.module}/template/iot/ha/scripts.yaml.tpl", {
+      ha_storage_bucket = local.ha_storage_bucket
     })
+    "shell_command.yaml" = templatefile("${path.module}/template/iot/ha/shell_command.yaml.tpl", {})
     "recorder.yaml" = templatefile("${path.module}/template/iot/ha/recorder.yaml.tpl", {
     })
   }

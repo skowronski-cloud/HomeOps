@@ -1,0 +1,61 @@
+:root { color-scheme: light; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #182d35; background: #f3f5f4; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+[hidden] { display: none !important; }
+button, input { font: inherit; }
+button, nav a, #open-image { border: 1px solid #cbd8d4; border-radius: 7px; padding: .55rem .8rem; color: #1d5147; background: #fff; text-decoration: none; cursor: pointer; }
+button:hover:enabled, nav a:hover, #open-image:hover { background: #eaf3ef; }
+button:disabled { color: #84918d; background: #f5f7f6; cursor: default; }
+button:focus-visible, a:focus-visible { outline: 3px solid #67a995; outline-offset: 3px; }
+a { color: #1d6554; }
+h1, h2, p { margin-top: 0; }
+h1 { font-size: clamp(1.65rem, 4vw, 2.2rem); letter-spacing: -.04em; margin-bottom: .45rem; }
+h2 { font-size: 1rem; margin-bottom: .35rem; }
+.archive { max-width: 1440px; margin: auto; padding: 2.2rem 2rem 1rem; }
+.page-header, .viewer-heading, .timeline-heading { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.page-header { margin-bottom: 1.8rem; }
+.eyebrow { text-transform: uppercase; letter-spacing: .15em; font-size: .7rem; font-weight: 700; color: #55756a; margin-bottom: .6rem; }
+.intro, .status, .calendar-help { color: #64756f; font-size: .86rem; line-height: 1.5; }
+.intro { margin-bottom: 0; }
+nav { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; font-size: .85rem; }
+#show-latest[aria-pressed="true"] { color: #fff; background: #246b56; border-color: #246b56; }
+.archive-layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 1.4rem; align-items: start; }
+.calendar-panel, .viewer, .timeline { background: #fff; border: 1px solid #dce4df; border-radius: 12px; }
+.calendar-panel { padding: 1rem; }
+.calendar-panel > label { display: block; font-size: .8rem; font-weight: 650; margin-bottom: .5rem; }
+#archive-date { width: 100%; border: 1px solid #dce4df; border-radius: 6px; padding: .5rem .65rem; color: #3f5b50; background: #f8faf9; margin-bottom: .6rem; font-size: .9rem; }
+.flatpickr-calendar.inline { box-shadow: none; border: 0; width: 100%; background: transparent; }
+.flatpickr-innerContainer, .flatpickr-rContainer, .flatpickr-days, .dayContainer { width: 100%; min-width: 0; max-width: none; }
+.dayContainer { justify-content: flex-start; }
+.flatpickr-day { flex-basis: 14.2857%; max-width: none; height: 43px; line-height: 32px; border-radius: 7px; position: relative; }
+.flatpickr-day.selected, .flatpickr-day.selected:hover, .flatpickr-day.selected:focus { background: #246b56; border-color: #246b56; }
+.flatpickr-day.has-captures:not(.selected) { color: #155c42; font-weight: 650; background: #edf5ef; }
+.capture-count { position: absolute; bottom: 2px; left: 0; right: 0; font-size: 9px; line-height: 10px; font-weight: 600; }
+.calendar-panel .status { margin: .9rem 0 .5rem; min-height: 2.6rem; }
+.calendar-help { font-size: .75rem; margin: 0; }
+.viewer { overflow: hidden; }
+.viewer-heading { min-height: 78px; padding: 1rem 1.15rem; border-bottom: 1px solid #e5ebe7; }
+.viewer-heading .status { margin: 0; font-size: .78rem; }
+#open-image { white-space: nowrap; font-size: .8rem; }
+/* Match the portrait snapshot aspect ratio. */
+.image-frame { min-height: 380px; aspect-ratio: 704 / 1072; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); place-items: center; padding: 1rem; background: #edf0ef; }
+.image-frame img { width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: contain; }
+#preview-status { color: #6c7e74; text-align: center; }
+.timeline { padding: 1rem 1.15rem; margin-top: 1rem; }
+.timeline-heading { margin-bottom: .9rem; }
+.step-controls { display: flex; gap: .35rem; font-size: .75rem; }
+.step-controls button { padding: .35rem .5rem; }
+.capture-list { display: flex; gap: .5rem; flex-wrap: wrap; max-height: 220px; overflow: auto; padding: 3px; }
+.capture-list > p { font-size: .85rem; color: #6c7e74; margin: .25rem 0; }
+.capture-button { min-width: 93px; font-variant-numeric: tabular-nums; font-size: .85rem; }
+.capture-button[aria-pressed="true"] { background: #246b56; color: #fff; border-color: #246b56; }
+footer { display: flex; gap: 1.3rem; padding: 1.25rem 0; font-size: .75rem; }
+@media (min-width: 801px) {
+  .archive-layout { grid-template-areas: "calendar preview" "timeline preview"; grid-template-rows: auto 1fr; row-gap: 1rem; }
+  .calendar-panel { grid-area: calendar; }
+  .capture-panel { display: contents; }
+  .viewer { grid-area: preview; }
+  .timeline { grid-area: timeline; margin-top: 0; }
+  .timeline-heading { flex-direction: column; align-items: flex-start; gap: .6rem; }
+}
+@media (max-width: 800px) { .archive { padding: 1.2rem .8rem .5rem; } .page-header { align-items: start; flex-direction: column; gap: 1rem; } .archive-layout { grid-template-columns: 1fr; } .calendar-panel { max-width: 380px; width: 100%; justify-self: center; } .image-frame { min-height: 0; } }
