@@ -31,4 +31,11 @@ filter:
       - sensor.aqara_fp300_*
       - sensor.home_draught_warning_system_*
       - sensor.*_virtual_*_temperature
+      - sensor.washing_machine_plug_energy
+      - sensor.washing_machine_plug_power
+      - sensor.bedroom_tumble_dryer_completion_time
+      - sensor.bedroom_tumble_dryer_job_state
+      - binary_sensor.bedroom_tumble_dryer_power
+      - binary_sensor.bathroom_washing_machine_plug_washing_machine_state
+      - binary_sensor.bedroom_tumble_dryer_bedroom_tumble_dryer_machine_running_state
 requires_auth: false
