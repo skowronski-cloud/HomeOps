@@ -50,7 +50,7 @@ variable "ver_helm_ha" {
 }
 variable "ver_app_ha" {
   # https://github.com/home-assistant/core/releases
-  default = "2026.8.3"
+  default = "2026.12.0"
   type    = string
 }
 variable "ver_helm_postgresha" {
@@ -191,7 +191,7 @@ variable "ver_helm_netbox" {
 }
 variable "ver_docker_netbox_custom" {
   # https://github.com/danielskowronski/custom-netbox-docker-with-plugins/releases
-  default = "v4.6.9"
+  default = "v4.7.3"
   type    = string
 }
 variable "ver_helm_podinfo" {

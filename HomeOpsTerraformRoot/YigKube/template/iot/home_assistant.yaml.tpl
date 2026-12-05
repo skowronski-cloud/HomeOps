@@ -120,11 +120,6 @@ configuration:
     minio: !include cfg/minio.yaml
 
     shell_command: !include cfg/shell_command.yaml
-
-    http:
-      use_x_forwarded_for: true
-      trusted_proxies:
-        - 10.0.0.0/8
     
     # Load frontend themes from the themes folder
     frontend:
