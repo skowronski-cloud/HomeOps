@@ -22,6 +22,7 @@ filter:
       - sensor.tfa_view_entrance_temperature
       - binary_sensor.aqara_window_sensor_*
       - binary_sensor.sun_solar_*
+      - binary_sensor.fridge_date_display_door_open
       - cover.aqara_roller_shade_driver_*
       - sensor.humidifierwaterrefillterminal_*
       - climate.aqara_radiator_thermostat_*
