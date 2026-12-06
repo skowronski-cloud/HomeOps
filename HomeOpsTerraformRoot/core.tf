@@ -2,6 +2,7 @@ module "core" {
   source = "./NetCore/"
   providers = {
     routeros = routeros.hex
+    restapi  = restapi.hex
   }
   wan_mac      = var.wan_mac
   wan_vlan     = var.wan_vlan
@@ -23,6 +24,14 @@ module "core" {
 
   admin_ssh_key   = var.admin_ssh_key
   netwatch_probes = var.netwatch_probes
+
+  victoria_logs_forwarding = {
+    enabled            = var.routeros_logging.enabled
+    forwarding_enabled = var.routeros_logging.forwarding_enabled
+    host               = var.yig_victoria_logs_config.host
+    port               = var.yig_victoria_logs_config.syslog_tls_port
+    ca_certificate_pem = base64decode(var.yig_ca_crt)
+  }
 }
 
 variable "tool_email_from" {

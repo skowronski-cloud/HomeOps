@@ -66,6 +66,7 @@ variable "yig_victoria_logs_config" {
     api_port                             = number
     syslog_port                          = number
     syslog_tls_port                      = number
+    syslog_timezone                      = optional(string)
     synology_project_path                = string
     synology_project_real_path           = string
     retention_period                     = string
@@ -74,6 +75,8 @@ variable "yig_victoria_logs_config" {
     memory_allowed_percent               = number
     victoria_logs_memory_limit           = string
     vmauth_memory_limit                  = string
+    vector_memory_limit                  = optional(string, "256m")
+    vector_buffer_max_size_bytes         = optional(number, 1073741824)
     vlagent_cluster_name                 = string
     vlagent_max_disk_usage               = string
     vlagent_cpu_request                  = string
@@ -81,6 +84,11 @@ variable "yig_victoria_logs_config" {
     vlagent_memory_request               = string
     vlagent_memory_limit                 = string
   })
+
+  validation {
+    condition     = var.yig_victoria_logs_config.syslog_timezone == null ? true : trimspace(var.yig_victoria_logs_config.syslog_timezone) != ""
+    error_message = "VictoriaLogs syslog_timezone must be a non-empty IANA timezone when specified."
+  }
 
   validation {
     condition     = can(cidrhost("${var.yig_victoria_logs_config.host}/32", 0))

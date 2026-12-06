@@ -17,6 +17,7 @@ variable "metallb_ips" {
 variable "password" {
   description = "The password used for BGP peering."
   type        = string
+  sensitive   = true
 }
 
 variable "default_labels" {

@@ -76,7 +76,7 @@ resource "synology_filestation_folder" "victoria_logs_data" {
 
 # Container-project secrets currently flatten unknown values to empty strings
 # during planning. Upload the generated TLS material separately so it can remain
-# unknown until apply, then mount the files read-only into both services.
+# unknown until apply, then mount the files read-only into TLS consumers.
 resource "synology_filestation_file" "victoria_logs_tls_cert" {
   path           = "${var.victoria_logs_config.synology_project_path}/tls.crt"
   content        = tls_locally_signed_cert.victoria_logs.cert_pem
@@ -105,26 +105,19 @@ resource "synology_container_project" "victoria_logs" {
       cap_drop     = ["ALL"]
       security_opt = ["no-new-privileges:true"]
 
-      command = [
+      command = compact([
         "-storageDataPath=/victoria-logs-data",
         "-retentionPeriod=${var.victoria_logs_config.retention_period}",
         "-retention.maxDiskSpaceUsageBytes=${var.victoria_logs_config.retention_max_disk_space_usage_bytes}",
         "-storage.minFreeDiskSpaceBytes=${var.victoria_logs_config.storage_min_free_disk_space_bytes}",
         "-memory.allowedPercent=${var.victoria_logs_config.memory_allowed_percent}",
         "-loggerFormat=json",
+        var.victoria_logs_config.syslog_timezone == null ? null : "-syslog.timezone=${var.victoria_logs_config.syslog_timezone}",
         "-syslog.listenAddr.tcp=:${var.victoria_logs_config.syslog_port}",
-        "-syslog.tls=false",
-        "-syslog.tlsCertFile=",
-        "-syslog.tlsKeyFile=",
-        "-syslog.useRemoteIP.tcp=true",
-        "-syslog.listenAddr.tcp=:${var.victoria_logs_config.syslog_tls_port}",
-        "-syslog.tls=true",
-        "-syslog.tlsCertFile=/run/secrets/tls.crt",
-        "-syslog.tlsKeyFile=/run/secrets/tls.key",
         "-syslog.useRemoteIP.tcp=true",
         "-syslog.listenAddr.udp=:${var.victoria_logs_config.syslog_port}",
         "-syslog.useRemoteIP.udp=true"
-      ]
+      ])
 
       ports = [
         {
@@ -136,11 +129,6 @@ resource "synology_container_project" "victoria_logs" {
           target    = var.victoria_logs_config.syslog_port
           published = tostring(var.victoria_logs_config.syslog_port)
           protocol  = "udp"
-        },
-        {
-          target    = var.victoria_logs_config.syslog_tls_port
-          published = tostring(var.victoria_logs_config.syslog_tls_port)
-          protocol  = "tcp"
         }
       ]
 
@@ -161,26 +149,83 @@ resource "synology_container_project" "victoria_logs" {
           bind = {
             create_host_path = false
           }
+        }
+      ]
+    }
+
+    "vector" = {
+      image        = "timberio/vector:${var.ver_docker_vector}"
+      init         = true
+      user         = "0:0"
+      mem_limit    = var.victoria_logs_config.vector_memory_limit
+      restart      = "unless-stopped"
+      cap_drop     = ["ALL"]
+      security_opt = ["no-new-privileges:true"]
+      command      = ["--config", "/etc/vector/vector.yaml", "--threads", "2"]
+
+      environment = {
+        OPENSSL_CONF = "/etc/vector/openssl.cnf"
+        # Ensure Compose restarts Vector when a mounted config changes.
+        VECTOR_CONFIG_SHA256 = sha256(join("\n", [
+          local.victoria_logs_vector_config,
+          file("${path.module}/template/vector_openssl.cnf")
+        ]))
+      }
+
+      depends_on = {
+        "victoria-logs" = {
+          condition = "service_started"
+          restart   = true
+        }
+      }
+
+      ports = [{
+        target    = var.victoria_logs_config.syslog_tls_port
+        published = tostring(var.victoria_logs_config.syslog_tls_port)
+        protocol  = "tcp"
+      }]
+
+      configs = [
+        {
+          source = "vector_yaml"
+          target = "/etc/vector/vector.yaml"
+          mode   = "0444"
+        },
+        {
+          source = "vector_openssl"
+          target = "/etc/vector/openssl.cnf"
+          mode   = "0444"
+        }
+      ]
+
+      volumes = [
+        {
+          type      = "bind"
+          target    = "/var/lib/vector"
+          source    = "${var.victoria_logs_config.synology_project_real_path}/vector-buffer"
+          read_only = false
+          bind      = { create_host_path = false }
         },
         {
           type      = "bind"
           target    = "/run/secrets/tls.crt"
           source    = "${var.victoria_logs_config.synology_project_real_path}/tls.crt"
           read_only = true
-          bind = {
-            create_host_path = false
-          }
+          bind      = { create_host_path = false }
         },
         {
           type      = "bind"
           target    = "/run/secrets/tls.key"
           source    = "${var.victoria_logs_config.synology_project_real_path}/tls.key"
           read_only = true
-          bind = {
-            create_host_path = false
-          }
+          bind      = { create_host_path = false }
         }
       ]
+
+      logging = {
+        driver  = "json-file"
+        options = { max-file = "5", max-size = "20m" }
+      }
     }
 
     "vmauth" = {
@@ -265,8 +310,20 @@ resource "synology_container_project" "victoria_logs" {
     }
   }
 
+  configs = {
+    "vector_yaml" = {
+      name    = "vector_yaml"
+      content = local.victoria_logs_vector_config
+    }
+    "vector_openssl" = {
+      name    = "vector_openssl"
+      content = file("${path.module}/template/vector_openssl.cnf")
+    }
+  }
+
   depends_on = [
     synology_filestation_folder.victoria_logs_data,
+    synology_filestation_folder.victoria_logs_vector_buffer,
     synology_filestation_file.victoria_logs_tls_cert,
     synology_filestation_file.victoria_logs_tls_key
   ]

@@ -1,0 +1,85 @@
+# Use upstream parsers for syslog headers and CEF escaping/extension fields.
+raw = string!(.message)
+peer = .host
+received_at = .timestamp
+syslog, syslog_error = parse_syslog(raw)
+if syslog_error == null {
+  . = merge(., syslog)
+  .app_name = del(.appname)
+  .proc_id = del(.procid)
+  .msg_id = del(.msgid)
+  .level = del(.severity)
+  .format = if exists(.version) { "rfc5424" } else { "rfc3164" }
+  del(.version)
+  ._msg = .message
+} else {
+  ._msg = raw
+  .parse_error = "syslog"
+}
+
+cef, cef_error = parse_cef(raw)
+if cef_error == null {
+  .cef.version = del(cef.cefVersion)
+  .cef.device_vendor = del(cef.deviceVendor)
+  .cef.device_product = del(cef.deviceProduct)
+  .cef.device_version = del(cef.deviceVersion)
+  .cef.device_event_class_id = del(cef.deviceEventClassId)
+  .cef.name = del(cef.name)
+  .cef.severity = del(cef.severity)
+  .cef.extension = cef
+  .app_name = "CEF"
+  text = string(.cef.extension.msg) ?? ""
+  ._msg = if text != "" { text } else { string(.cef.name) ?? raw }
+  .hostname = string(.cef.extension.dvchost) ?? .hostname
+
+  if .cef.device_vendor == "MikroTik" {
+    # RouterOS puts the full topic list in CEF name. Keep every topic as a tag.
+    topics = map_values(split(string(.cef.name) ?? "", ",")) -> |value| {
+      downcase(strip_whitespace(value))
+    }
+    .tags = unique(filter(topics) -> |_, value| { value != "" })
+
+    # Topics carry more detail than CEF's Low/Medium/High classification.
+    # Prefer the highest importance when topics overlap, such as error,critical.
+    cef_severity = downcase(string(.cef.severity) ?? "")
+    .level = if includes(.tags, "critical") {
+      "critical"
+    } else if includes(.tags, "error") {
+      "error"
+    } else if includes(.tags, "warning") {
+      "warning"
+    } else if includes(.tags, "info") {
+      "info"
+    } else if includes(.tags, "debug") {
+      "debug"
+    } else if cef_severity == "high" {
+      "error"
+    } else if cef_severity == "medium" {
+      "warning"
+    } else if cef_severity == "low" {
+      "info"
+    } else {
+      "unknown"
+    }
+  }
+} else if contains(raw, "CEF:") {
+  # Retain malformed CEF as readable text instead of silently dropping it.
+  ._msg = raw
+  .parse_error = "cef"
+}
+
+if !exists(.hostname) || .hostname == null || .hostname == "" {
+  .hostname = peer
+}
+if !exists(.timestamp) || .timestamp == null {
+  .timestamp = received_at
+}
+.remote_ip = peer
+if is_string(.level) && .level != "" {
+  .severity = .level
+}
+# Keep Vector's native message field; the HTTP sink maps it to VictoriaLogs _msg.
+.message = del(._msg)
+del(.host)
+del(.source_type)
+del(.port)

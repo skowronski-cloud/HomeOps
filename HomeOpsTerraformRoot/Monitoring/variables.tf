@@ -48,6 +48,7 @@ variable "victoria_logs_config" {
     api_port                             = number
     syslog_port                          = number
     syslog_tls_port                      = number
+    syslog_timezone                      = optional(string)
     synology_project_path                = string
     synology_project_real_path           = string
     retention_period                     = string
@@ -56,7 +57,17 @@ variable "victoria_logs_config" {
     memory_allowed_percent               = number
     victoria_logs_memory_limit           = string
     vmauth_memory_limit                  = string
+    vector_memory_limit                  = optional(string, "256m")
+    vector_buffer_max_size_bytes         = optional(number, 1073741824)
   })
+
+  validation {
+    condition = (
+      var.victoria_logs_config.vector_buffer_max_size_bytes >= 268435488 &&
+      floor(var.victoria_logs_config.vector_buffer_max_size_bytes) == var.victoria_logs_config.vector_buffer_max_size_bytes
+    )
+    error_message = "Vector's disk buffer size must be an integer of at least 268435488 bytes."
+  }
 }
 variable "ver_docker_victoria_logs" {
   description = "VictoriaLogs Docker image version"
@@ -67,6 +78,11 @@ variable "ver_docker_vmauth" {
   description = "VMAuth Docker image version"
   type        = string
   default     = "v1.152.0"
+}
+variable "ver_docker_vector" {
+  description = "Vector Docker image version, including the distribution suffix"
+  type        = string
+  default     = "0.63.0-debian"
 }
 variable "gatus_final_local_icmp" {
   type = map(object({

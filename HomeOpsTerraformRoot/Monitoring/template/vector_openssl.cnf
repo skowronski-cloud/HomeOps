@@ -1,0 +1,11 @@
+# RouterOS 7.25 offers TLS 1.2. Permit it and newer protocols, never TLS 1.0/1.1.
+openssl_conf = vector_init
+
+[vector_init]
+ssl_conf = vector_ssl
+
+[vector_ssl]
+system_default = vector_tls_defaults
+
+[vector_tls_defaults]
+MinProtocol = TLSv1.2

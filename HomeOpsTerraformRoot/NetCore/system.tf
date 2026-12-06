@@ -18,7 +18,7 @@ resource "routeros_tool_email" "email" {
 
 resource "routeros_system_user_sshkeys" "admin" {
   user    = "admin"
-  key     = var.admin_ssh_key
+  key     = join(" ", slice(regexall("\\S+", var.admin_ssh_key), 0, 2))
   comment = "admin"
 }
 

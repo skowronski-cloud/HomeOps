@@ -3,6 +3,9 @@ terraform {
     routeros = {
       source = "terraform-routeros/routeros"
     }
+    restapi = {
+      source = "Mastercard/restapi"
+    }
     random = {
       source = "hashicorp/random"
     }

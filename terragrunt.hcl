@@ -1,6 +1,14 @@
 terraform {
   source = "./HomeOpsTerraformRoot/"
 
+  extra_arguments "restapi_sensitive_data" {
+    commands = ["apply", "plan", "import", "refresh", "destroy", "console", "output", "show", "state", "test", "validate"]
+    env_vars = {
+      # REST write responses can echo credentials into computed attributes.
+      API_DATA_IS_SENSITIVE = "true"
+    }
+  }
+
   extra_arguments "vars" {
     commands = [
       "apply",
